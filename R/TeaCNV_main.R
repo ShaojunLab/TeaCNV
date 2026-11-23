@@ -641,6 +641,10 @@ runTeaCNV <- function(
 
     sm_win <- ifelse(binSize<6,ceiling(60/binSize),10)
     plt_mt2 <- smooth_and_denoise(input_obj@data.binRatio,window=sm_win)
+    if(StopStep < 3){
+      cell_anno_cl <- cell_anno_new[,c("subCluster"),drop=FALSE]
+      colnames(cell_anno_cl) <- "clone"
+    }
 
   }
 
@@ -868,7 +872,7 @@ runTeaCNV <- function(
     # }
     clonal_res <- clonal_res_updated
 
-    if(StopStep<4){
+    if(StopStep == 3){
       profile_plt <- clonal_res_updated
       cell_anno_cl <- cell_anno_new[,c("clone_merged"),drop=FALSE]
       colnames(cell_anno_cl) <- "clone"
@@ -980,14 +984,15 @@ runTeaCNV <- function(
    
   #Step 5: Visualization
   #segment clonal level Ratio snd CNVs
-  plot_combine_seg(profile_plt,
-                   outplot_name="clonalCN_final.pdf",show_dots=TRUE,
-                   outdir=plotdir,genome=genome)  
-  plot_combine_seg(profile_plt,
-                   outplot_name="clonalCN_final_noDots.pdf",show_dots=FALSE,
-                   outdir=plotdir,genome=genome) 
+  if(StopStep >= 3){
+    plot_combine_seg(profile_plt,
+                     outplot_name="clonalCN_final.pdf",show_dots=TRUE,
+                     outdir=plotdir,genome=genome)  
+    plot_combine_seg(profile_plt,
+                     outplot_name="clonalCN_final_noDots.pdf",show_dots=FALSE,
+                     outdir=plotdir,genome=genome) 
 
-  #segment clonal CNVs
+    #segment clonal CNVs
     p_ls <- lapply(names(profile_plt),function(cluster,outdir){
       clonal_res <- profile_plt[[cluster]]$input_BinSegRatio
       integerCNV <- profile_plt[[cluster]]$seg.dat
@@ -1008,47 +1013,11 @@ runTeaCNV <- function(
                             label_CN=FALSE)
       return(plt$p1+ theme(plot.margin = unit(c(0.5, 0.5, 0, 0.5),'lines')))
     },outdir)
-    names(p_ls) <- names(outres$clonalest)
+    names(p_ls) <- names(profile_plt)
     pcom <- cowplot::plot_grid(plotlist=p_ls,ncol = 1,align="v")
     ggsave(paste0(plotdir, "/integerCN.pdf"),pcom, width=10, height=2*length(p_ls),device = pdf,bg="white")
 
-    flog.info("\n")
-    flog.info(paste0("Output figures of raw single-level relative CN (Ratio) to ", outdir))
-
-    cellMeta <- cell_anno_new[!cell_anno_new$subCluster %in%"reference",,drop=F]
-    cellMeta  <- cellMeta[!cellMeta$clone_merged %in%"removed",,drop=F]
-    cellMeta$subCluster <- factor(cellMeta$subCluster,levels=sort(unique(as.numeric(cellMeta$subCluster))))
-    cellMeta$clone_merged <- factor(cellMeta$clone_merged,levels=sort(unique(as.numeric(cellMeta$clone_merged))))
-    cellMeta <- cellMeta[order(cellMeta$clone_merged,cellMeta$subCluster),,drop=F]
-    colnames(cellMeta) <- gsub("clone_merged","clone",colnames(cellMeta))
-    cellMeta <- cellMeta %>%
-      add_count(clone) %>%
-      as.data.frame()
-    colnames(cellMeta)[colnames(cellMeta)=="n"] <- "Ncells"
-    rownames(cellMeta)<- cellMeta$row
-    cellMeta$CellProportion <- cellMeta$Ncells/nrow(cellMeta)
-    cloneInfo_table <- unique(cellMeta[,c("clone","aneuploidy_score","Ncells","CellProportion")])
-    write.csv(cloneInfo_table,paste0(outdir,"/cloneInfo_table.csv"),row.names=F)
-    
-    left_anno_cols <- list()
-    cellmeta2 <- outres$cellinfo[,c("clone"),drop=F]
-    cellmeta2 <- na.omit(cellmeta2)
-    color_r2 <- suppressWarnings(get_group_color_palette("Set3")(length(unique(cellmeta2$clone))))
-    names(color_r2) <- sort(unique(as.numeric(cellmeta2$clone)))
-    left_anno_cols[['clone']] <- color_r2
-    
-
-    p_scRatio <- heatmap4peakMt(mat=plt_mt2[,rownames(cellmeta2)],
-                                meta_info=cellmeta2,
-                                sep_by="-|_|:",
-                                outdir= plotdir,value.type="ratio",
-                                clust_rows=F,clustering_method_rows = "ward.D2",
-                                show_legend_row = T,
-                                fileout_name=paste0("heatmap_CNratio"),
-                                col_list=left_anno_cols,
-                                width=10,height=5,device="pdf")
-
-    ###heatmap: clonal CNVs
+          ###heatmap: clonal CNVs
     CNmt <- do.call(cbind,lapply(names(profile_plt),function(cluster){
       clonal_res <- profile_plt[[cluster]]$input_BinSegRatio
       integerCNV <- profile_plt[[cluster]]$seg.dat
@@ -1057,8 +1026,8 @@ runTeaCNV <- function(
       rownames(clonal_res) <- clonal_res$binID
       return(clonal_res$integerCN)
       }))
-    rownames(CNmt) <- rownames(outres$clonalest[[1]]$input_BinSegRatio)
-    colnames(CNmt) <- names(outres$clonalest)
+    rownames(CNmt) <- rownames(profile_plt[[1]]$input_BinSegRatio)
+    colnames(CNmt) <- names(profile_plt)
     
     # Ncol <- round(cloneInfo_table$CellProportion*100)
     # new_CNmt <- do.call(cbind, lapply(1:ncol(CNmt), function(x) {
@@ -1145,35 +1114,87 @@ runTeaCNV <- function(
         }
     }
     ggsave(paste0(plotdir,"/integerCN_combined.pdf"),p1,height = 2,width=10)
+  }
+
+
+  flog.info("\n")
+  flog.info(paste0("Output figures of raw single-level relative CN (Ratio) to ", outdir))
+
+  cellMeta <- cell_anno_new[!cell_anno_new$subCluster %in%"reference",,drop=F]
+  cellMeta$subCluster <- factor(cellMeta$subCluster,levels=sort(unique(as.numeric(cellMeta$subCluster))))
+
+  if(grepl("clone_merged",colnames(cellMeta))){
+    cellMeta  <- cellMeta[!cellMeta$clone_merged %in%"removed",,drop=F]
+    cellMeta$clone_merged <- factor(cellMeta$clone_merged,levels=sort(unique(as.numeric(cellMeta$clone_merged))))
+    cellMeta <- cellMeta[order(cellMeta$clone_merged,cellMeta$subCluster),,drop=F]
+    colnames(cellMeta) <- gsub("clone_merged","clone",colnames(cellMeta))
+  }else{
+    cellMeta <- cellMeta[order(cellMeta$subCluster),,drop=F]
+    colnames(cellMeta) <- gsub("subCluster","clone",colnames(cellMeta))
+  }
+  
+    
+  
+  cellMeta <- cellMeta %>%
+    add_count(clone) %>%
+    as.data.frame()
+  colnames(cellMeta)[colnames(cellMeta)=="n"] <- "Ncells"
+  rownames(cellMeta)<- cellMeta$row
+  cellMeta$CellProportion <- cellMeta$Ncells/nrow(cellMeta)
+  cols <- c("clone", "aneuploidy_score", "Ncells", "CellProportion")
+  cols <- intersect(cols, colnames(cellMeta))
+  cloneInfo_table <- unique(cellMeta[, cols, drop = FALSE])
+  write.csv(cloneInfo_table,paste0(outdir,"/cloneInfo_table.csv"),row.names=F)
+  
+  left_anno_cols <- list()
+  cellmeta2 <- cell_anno_cl
+  # cellmeta2 <- outres$cellinfo[,c("clone"),drop=F]
+  cellmeta2 <- na.omit(cellmeta2)
+  color_r2 <- suppressWarnings(get_group_color_palette("Set3")(length(unique(cellmeta2$clone))))
+  names(color_r2) <- sort(unique(as.numeric(cellmeta2$clone)))
+  left_anno_cols[['clone']] <- color_r2
+  
+
+  p_scRatio <- heatmap4peakMt(mat=plt_mt2[,rownames(cellmeta2)],
+                              meta_info=cellmeta2,
+                              sep_by="-|_|:",
+                              outdir= plotdir,value.type="ratio",
+                              clust_rows=F,clustering_method_rows = "ward.D2",
+                              show_legend_row = T,
+                              fileout_name=paste0("heatmap_CNratio"),
+                              col_list=left_anno_cols,
+                              width=10,height=5,device="pdf")
+
+
 
   ###clonal paired-comparison
 
-    cell_anno_cl <- cell_anno_cl[!is.na(cell_anno_cl$clone),,drop=F]
-    clones <- as.character(sort(as.numeric(as.character(unique(cell_anno_cl$clone)))))
+  cell_anno_cl <- cell_anno_cl[!is.na(cell_anno_cl$clone),,drop=F]
+  clones <- as.character(sort(as.numeric(as.character(unique(cell_anno_cl$clone)))))
 
-    Nclone <- length(clones)
-    outdir_clt4 <- paste0(outdir,"/clone_segRatio_compare")
-    ifelse(!dir.exists(file.path(outdir_clt4)), dir.create(file.path(outdir_clt4)), FALSE)
-    mtx_bin <- input_obj@data.binCount.norm
-    
-    if(Nclone>1){
-      seg_ls <- list()
-      for(col_ref in clones){
-        SegScore_total <- seg4clusters(mtx_bin[,rownames(cell_anno_cl)],cell_anno_cl,
-                                       cytoBand =cytoBandFile,
-                                       col_ref,
-                                       doFilt=T,
-                                       seg.penalty = c(0.5,1),
-                                       seg.method = seg_method,
-                                       segSize.min = SegSize_min,
-                                       outplot_path=outdir_clt4,
-                                       outname=paste0("segRatio_cloneX_vsC",col_ref,".pdf"))
-        
-        seg_ls[[col_ref]] <- SegScore_total$seg_score_binLevel
-        
-      }
-      # saveRDS(seg_ls,paste0(outdir,"/clonal_RelativeRatio_segment.rds"))
+  Nclone <- length(clones)
+  outdir_clt4 <- paste0(outdir,"/clone_segRatio_compare")
+  ifelse(!dir.exists(file.path(outdir_clt4)), dir.create(file.path(outdir_clt4)), FALSE)
+  mtx_bin <- input_obj@data.binCount.norm
+  
+  if(Nclone>1){
+    seg_ls <- list()
+    for(col_ref in clones){
+      SegScore_total <- seg4clusters(mtx_bin[,rownames(cell_anno_cl)],cell_anno_cl,
+                                     cytoBand =cytoBandFile,
+                                     col_ref,
+                                     doFilt=T,
+                                     seg.penalty = c(0.5,1),
+                                     seg.method = seg_method,
+                                     segSize.min = SegSize_min,
+                                     outplot_path=outdir_clt4,
+                                     outname=paste0("segRatio_cloneX_vsC",col_ref,".pdf"))
+      
+      seg_ls[[col_ref]] <- SegScore_total$seg_score_binLevel
+      
     }
+    # saveRDS(seg_ls,paste0(outdir,"/clonal_RelativeRatio_segment.rds"))
+  }
 
   
   endTime <- Sys.time()
