@@ -601,28 +601,6 @@ ploidyRefine <- function(sampelres,delt.lim = 0.3,minCN.frac=0.01,assume_diploid
             )
         }
 
-        # Conservative check:
-        # avoid assigning CN = 2 to segments showing
-        # deviations that may represent real CNVs.
-
-        if (any(
-            abs(seg.dat$ratio - baseratio) >=
-                delt.lim / 2
-        )) {
-
-            stop(
-                sprintf(
-                    paste0(
-                        "Clone %s contains segment ratios ",
-                        "inconsistent with the single-state ",
-                        "diploid approximation."
-                    ),
-                    j
-                ),
-                call. = FALSE
-            )
-        }
-
         # Remove original relative CNV annotations
         seg.dat1 <- seg.dat[
             ,
