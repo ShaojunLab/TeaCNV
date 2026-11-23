@@ -467,8 +467,8 @@ runTeaCNV <- function(
     cells_obs <- rownames(cell_anno)[cell_anno$group %in% "observed"]
     mtx_obs <- mtx_qc_filt[,cells_obs]
     cellScore <- cell_score(data = mtx_obs,ZeroProp.max=cellFilt_ZeroProp,outdir = outdir,outFigure = TRUE,max.value=count_lim) #,cell_meta=cell_anno[cells_obs,,drop=F]
-    cells_used <- cellScore$cell[cellScore$label %in% "Low"]
-    cells_filered <- cellScore$cell[!cellScore$label %in% "Low"]
+    cells_used <- cellScore$cell[cellScore$label %in% "Quality.High"]
+    cells_filered <- cellScore$cell[!cellScore$label %in% "Quality.High"]
     matrix_filt <- mtx_qc_filt[,c(cells_used,cells_ref),drop=F]
     cell_anno$group[rownames(cell_anno) %in%cells_filered ] <- "removed"
     write.csv(cell_anno,cell_anno_updateFile,row.names = T)
