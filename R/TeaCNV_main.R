@@ -1123,7 +1123,7 @@ runTeaCNV <- function(
   cellMeta <- cell_anno_new[!cell_anno_new$subCluster %in%"reference",,drop=F]
   cellMeta$subCluster <- factor(cellMeta$subCluster,levels=sort(unique(as.numeric(cellMeta$subCluster))))
 
-  if(grepl("clone_merged",colnames(cellMeta))){
+  if(any(grepl("clone_merged",colnames(cellMeta)))){
     cellMeta  <- cellMeta[!cellMeta$clone_merged %in%"removed",,drop=F]
     cellMeta$clone_merged <- factor(cellMeta$clone_merged,levels=sort(unique(as.numeric(cellMeta$clone_merged))))
     cellMeta <- cellMeta[order(cellMeta$clone_merged,cellMeta$subCluster),,drop=F]
@@ -1147,7 +1147,7 @@ runTeaCNV <- function(
   write.csv(cloneInfo_table,paste0(outdir,"/cloneInfo_table.csv"),row.names=F)
   
   left_anno_cols <- list()
-  cellmeta2 <- cell_anno_cl
+  cellmeta2 <- cellMeta[,c("clone"),drop=F]
   # cellmeta2 <- outres$cellinfo[,c("clone"),drop=F]
   cellmeta2 <- na.omit(cellmeta2)
   color_r2 <- suppressWarnings(get_group_color_palette("Set3")(length(unique(cellmeta2$clone))))
