@@ -223,14 +223,14 @@ CreateTeaCNVObject <- function(input,
     mtx_filt <- mtx_filt[rowSums(mtx_filt)>1,]
   }
  
-  mtx_qc_filt <- FiltPeak(mtx=mtx_filt,
+  mtx_qc_filt <- suppressWarnings(FiltPeak(mtx=mtx_filt,
                           cell_anno=cell_anno_filt,
                           ref_group_names=ref_group_names,
                           cellprop = cellproplim,
                           outheatmap = FALSE,
                           blacklist_file = blacklistFile,
                           ChrRemove = ChrRemove,
-                          prop_reset=prop_reset)
+                          prop_reset=prop_reset))
   
   n_raw_peaks <- nrow(raw.data)
   n_remove_pk <- n_raw_peaks - nrow(mtx_qc_filt)

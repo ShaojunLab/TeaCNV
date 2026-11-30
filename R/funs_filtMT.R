@@ -163,7 +163,7 @@ FiltPeak <- function(
      mtx_qc_filt0 <- mtx
     }
   peaks.raw <- data.frame(peak=rownames(mtx_qc_filt0))
-  row.sep <- separate(peaks.raw, peak, into = c("seqnames", "start","end"), sep = "-")
+  row.sep <- separate(peaks.raw, peak, into = c("seqnames", "start","end"), sep = "-|:|_")
   peaks.raw <- cbind(peaks.raw,row.sep)
   #remove peaks from chrY,chrM
   if(!is.null(ChrRemove) & any(peaks.raw$seqnames %in% ChrRemove)){
@@ -193,7 +193,7 @@ FiltPeak <- function(
   }
     #order peaks by chromosome
   row <- data.frame(peak=peaks_keep)
-  rowInfo <- separate(row, peak, into = c("seqnames", "start","end"), sep = "-")
+  rowInfo <- separate(row, peak, into = c("seqnames", "start","end"), sep = "-|:|_")
   row <- cbind(row,rowInfo)
   row$chromnum <- sapply(strsplit(row$seqnames,'hr'),'[',2)
   row <- row[order(as.integer(gsub("[^0-9]", "", row$chromnum)),as.numeric(row$start)),]
@@ -211,7 +211,7 @@ FiltPeak <- function(
   # #heatmap for peaks
   if(outheatmap){
     fileout_name = paste0("heatmap_PeakCount.pdf")
-    heatmap4peakMt(mat=mtx_qc_filt, max_lim= FALSE,sep_by="-",
+    heatmap4peakMt(mat=mtx_qc_filt, max_lim= FALSE,sep_by="-|_|:",
                    outdir= outdir,value.type="count",fileout_name=fileout_name,
                    width=10,height=6)
   }
