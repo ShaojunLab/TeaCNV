@@ -172,11 +172,6 @@ CreateTeaCNVObject <- function(input,
   
   flog.info("\n")
   flog.info("START: Filtering cells by nCount and nFeature.")
-  col_sums <- colSums(raw.data)
-  valid_cols <- col_sums > 0 
-  raw.data <- raw.data[, valid_cols, drop = FALSE]
-  cell_anno <- cell_anno[rownames(cell_anno)%in%colnames(raw.data),,drop=FALSE]
-  
   plts <- list()
   cells_t <- rownames(cell_anno)[!cell_anno[,1]%in%ref_group_names]
   cells_n <- rownames(cell_anno)[(cell_anno[,1]%in%ref_group_names)]
@@ -236,6 +231,11 @@ CreateTeaCNVObject <- function(input,
                           blacklist_file = blacklistFile,
                           ChrRemove = ChrRemove,
                           prop_reset=prop_reset))
+
+  col_sums <- colSums(mtx_qc_filt)
+  valid_cols <- col_sums > 0 
+  mtx_qc_filt <- mtx_qc_filt[, valid_cols, drop = FALSE]
+  cell_anno_filt <- cell_anno_filt[rownames(cell_anno_filt)%in%colnames(mtx_qc_filt),,drop=FALSE]
   
   n_raw_peaks <- nrow(raw.data)
   n_remove_pk <- n_raw_peaks - nrow(mtx_qc_filt)
