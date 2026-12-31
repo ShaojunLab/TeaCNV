@@ -172,6 +172,11 @@ CreateTeaCNVObject <- function(input,
   
   flog.info("\n")
   flog.info("START: Filtering cells by nCount and nFeature.")
+  col_sums <- colSums(raw.data)
+  valid_cols <- col_sums > 0 
+  raw.data <- raw.data[, valid_cols, drop = FALSE]
+  cell_anno <- cell_anno[rownames(cell_anno)%in%colnames(raw.data),,drop=FALSE]
+  
   plts <- list()
   cells_t <- rownames(cell_anno)[!cell_anno[,1]%in%ref_group_names]
   cells_n <- rownames(cell_anno)[(cell_anno[,1]%in%ref_group_names)]
